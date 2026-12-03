@@ -24,7 +24,19 @@
   </style>
 </head>
 <body>
-  <header><div><div class="eyebrow">VOID Tattoo Fest · May 21–23, 2027</div><h1>Seminar Planner</h1><div class="sub">Drag classes into a room, or tap a class and then tap its room and start time.</div></div><div class="actions"><button class="btn" id="add">+ Add seminar</button><button class="btn" id="export">Export JSON</button><button class="btn danger" id="reset">Reset plan</button></div></header>
+  <header><div><div class="eyebrow">VOID Tattoo Fest · May 21–23, 2027</div><h1>Seminar Planner</h1><div class="sub">Drag classes into a room, or tap a class and then tap its room and start time.</div></div><div class="actions"><button class="btn" id="add">+ Add seminar</button><button class="btn" id="export">Export JSON</button><button class="btn" id="import">Import JSON</button><button class="btn danger" id="reset">Reset plan</button></div></header>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <dialog id="importPreview">
+    <form method="dialog" class="form">
+      <h3>Import seminar plan</h3>
+      <p class="field wide" id="importSummary" aria-live="polite"></p>
+      <div class="form-actions">
+        <button class="btn light">Close</button>
+        <button type="button" class="btn light" id="backupPlan">Download backup</button>
+        <button type="button" class="btn primary" id="replacePlan">Replace plan</button>
+      </div>
+    </form>
+  </dialog>
   <section class="metrics"><div class="metric"><b id="scheduledCount">0</b><span>scheduled classes</span></div><div class="metric"><b id="openHours">0</b><span>open planning room-hours</span></div><div class="metric"><b id="seatHours">0</b><span>open planning seat-hours</span></div><div class="metric"><b id="conflictCount">0</b><span>schedule conflicts</span></div><div class="metric"><b id="poolCount">0</b><span>unscheduled ideas</span></div></section>
   <div class="notice" id="notice"></div>
   <main>
@@ -59,15 +71,23 @@
   const STORAGE_KEY='void-seminar-plan-v2';
   let items=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||structuredClone(defaults), dragId=null, selectedId=null;
   const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason']);
-  items = items.filter(item => !retiredCards.has(item.id));
-  defaults.forEach(item=>{if(!items.some(existing=>existing.id===item.id))items.push(structuredClone(item))});
-  let paintingClass=items.find(item=>item.id==='shawn');if(paintingClass)paintingClass.bunkerCap=25;
+  const LAST_YEAR_IDS=['deb','jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
+  function applyRosterUpdates(plan) {
+    const activeCards = plan.filter(item => !retiredCards.has(item.id));
+    for (const card of defaults) {
+      if (!activeCards.some(item => item.id === card.id)) activeCards.push(structuredClone(card));
+    }
+    for (const card of activeCards) {
+      if (card.id === 'shawn') card.bunkerCap = 25;
+      if (card.id === 'jessie') card.confirmed = true;
+      if (card.id === 'jessie-irene-script') Object.assign(card, {instructor: 'Irene Takahashi-Coker', confirmed: true});
+      if (LAST_YEAR_IDS.includes(card.id)) card.priority = 3;
+    }
+    return activeCards;
+  }
+  items = applyRosterUpdates(items);
   const BILL_DURATION_MIGRATION_KEY='void-seminar-bill-7-v1';
   if(!localStorage.getItem(BILL_DURATION_MIGRATION_KEY)){let billClass=items.find(item=>item.id==='bill');if(billClass)billClass.duration=7;localStorage.setItem(BILL_DURATION_MIGRATION_KEY,'1')}
-  let jessieClass=items.find(item=>item.id==='jessie');if(jessieClass)jessieClass.confirmed=true;
-  let ireneClass=items.find(item=>item.id==='jessie-irene-script');if(ireneClass)Object.assign(ireneClass,{instructor:'Irene Takahashi-Coker',confirmed:true});
-  const LAST_YEAR_IDS=['deb','jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
-  items.forEach(item=>{if(LAST_YEAR_IDS.includes(item.id))item.priority=3});
   const $=s=>document.querySelector(s), fmt=t=>{let h=Math.floor(t),m=t%1?':30':':00',ap=h>=12?'PM':'AM';h=h%12||12;return h+m+' '+ap};
   function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(items))}
   const outreachLabels = {
@@ -87,7 +107,7 @@
   }
   function duplicateItem(i){let copy=structuredClone(i);copy.id='copy-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);delete copy.day;delete copy.room;delete copy.start;items.push(copy);selectedId=copy.id;render()}
   function capacityFor(i){return i.room==='bunker'&&i.bunkerCap?i.bunkerCap:ROOMS[i.room]?.cap}
-  function card(i,scheduled=false){let el=document.createElement('div'),capNote=scheduled?` · cap ${capacityFor(i)}`:i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title">${i.instructor}</div><div class="meta">${i.subject||'Subject TBD'} · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button><button class="duplicate" title="Duplicate class">⧉</button>':'<div class="card-actions"><button class="duplicate" title="Duplicate class">Copy</button><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('duplicate')){duplicateItem(i)}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
+  function card(i,scheduled=false){let el=document.createElement('div'),capNote=scheduled?` · cap ${capacityFor(i)}`:i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title"></div><div class="meta"> · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button><button class="duplicate" title="Duplicate class">⧉</button>':'<div class="card-actions"><button class="duplicate" title="Duplicate class">Copy</button><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.querySelector('.title').textContent=i.instructor;el.querySelector('.meta').prepend(i.subject||'Subject TBD');el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('duplicate')){duplicateItem(i)}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
   function renderPool(){let p=$('#pool');p.innerHTML='';items.filter(i=>!i.day).sort((a,b)=>a.priority-b.priority).forEach(i=>p.append(card(i)));p.ondragover=e=>e.preventDefault();p.ondrop=e=>{e.preventDefault();let i=items.find(x=>x.id===dragId);if(i){delete i.day;delete i.room;delete i.start;render()}}}
   function place(i,lane,clientY){let day=lane.dataset.day,room=lane.dataset.room,rect=lane.getBoundingClientRect(),raw=GRID_START+(clientY-rect.top)/rect.height*(GRID_END-GRID_START),start=Math.round(raw*2)/2;start=Math.max(GRID_START,Math.min(start,GRID_END-i.duration));Object.assign(i,{day,room,start});selectedId=null;render()}
   function renderGrid(){let g=$('#grid');g.innerHTML='<div class="corner"></div>'+DAYS.map(d=>`<div class="day" style="grid-column:span 2">${d}</div>`).join('')+'<div class="corner"></div>'+DAYS.flatMap(d=>Object.entries(ROOMS).map(([k,r])=>`<div class="room-head ${k}">${r.name}<br><span class="small">capacity ${r.cap}</span></div>`)).join('');let tc=document.createElement('div');tc.className='timeline time-col';for(let h=GRID_START;h<GRID_END;h++){let x=document.createElement('div');x.className='time';x.textContent=fmt(h);tc.append(x)}g.append(tc);
@@ -97,7 +117,77 @@
   function openEditor(i={}){$('#editId').value=i.id||'';$('#instructor').value=i.instructor||'';$('#subject').value=i.subject||'';$('#duration').value=String(i.duration||2);$('#priority').value=String(i.priority||4);$('#editor').showModal()}
   $('#add').onclick=()=>openEditor();$('#save').onclick=e=>{e.preventDefault();let duration=+$('#duration').value;if(!$('#instructor').value.trim()||!$('#form').reportValidity()||duration<.5||duration>15)return;let id=$('#editId').value,i=items.find(x=>x.id===id);if(!i){i={id:'s'+Date.now()};items.push(i)}Object.assign(i,{instructor:$('#instructor').value.trim(),subject:$('#subject').value.trim(),duration,priority:+$('#priority').value});$('#editor').close();render()};
   $('#reset').onclick=()=>{if(confirm('Reset to the original working plan? Your drag-and-drop changes will be removed.')){items=structuredClone(defaults);render()}};
-  $('#export').onclick=()=>{let blob=new Blob([JSON.stringify(items,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='void-seminar-plan.json';a.click();URL.revokeObjectURL(a.href)};
+  function downloadPlan(filename) {
+    const file = new Blob([JSON.stringify(items, null, 2)], {type: 'application/json'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  function parsePlan(contents) {
+    const plan = JSON.parse(contents);
+    if (!Array.isArray(plan) || !plan.length) throw new Error('Expected a seminar planner export.');
+    const ids = new Set();
+    for (const [index, item] of plan.entries()) {
+      const invalid = () => new Error('Check the seminar data in entry ' + (index + 1) + '.');
+      if (!item || typeof item.id !== 'string' || !item.id.trim() || ids.has(item.id)
+          || typeof item.instructor !== 'string' || !item.instructor.trim()
+          || typeof item.subject !== 'string'
+          || !Number.isFinite(item.duration) || item.duration < 0.5 || item.duration > GRID_END - GRID_START
+          || ![1, 2, 3, 4].includes(item.priority)
+          || (item.confirmed !== undefined && typeof item.confirmed !== 'boolean')
+          || (item.bunkerCap !== undefined && (!Number.isInteger(item.bunkerCap) || item.bunkerCap < 1 || item.bunkerCap > ROOMS.bunker.cap))) throw invalid();
+      ids.add(item.id);
+      if (item.day === undefined && item.room === undefined && item.start === undefined) continue;
+      if (!DAYS.includes(item.day) || !Object.hasOwn(ROOMS, item.room)
+          || !Number.isFinite(item.start) || item.start < GRID_START || item.start >= GRID_END) throw invalid();
+    }
+    return applyRosterUpdates(plan);
+  }
+
+  let pendingPlan = null;
+  const importDialog = $('#importPreview');
+  const importFile = $('#importFile');
+  const backupButton = $('#backupPlan');
+  const replaceButton = $('#replacePlan');
+  $('#export').onclick = () => downloadPlan('void-seminar-plan.json');
+  $('#import').onclick = () => importFile.click();
+  importFile.onchange = async () => {
+    const file = importFile.files[0];
+    importFile.value = '';
+    if (!file) return;
+    pendingPlan = null;
+    try {
+      pendingPlan = parsePlan(await file.text());
+      const scheduled = pendingPlan.filter(item => item.day).length;
+      $('#importSummary').textContent = file.name + ' will replace this browser’s plan with '
+        + scheduled + ' scheduled and ' + (pendingPlan.length - scheduled)
+        + ' unscheduled seminars, including current roster updates. Download a backup first to keep this plan.';
+    } catch (error) {
+      $('#importSummary').textContent = error instanceof SyntaxError
+        ? 'This file is not valid JSON. Choose an export from the seminar planner.'
+        : error.message;
+    }
+    backupButton.hidden = replaceButton.hidden = !pendingPlan;
+    importDialog.showModal();
+  };
+  backupButton.onclick = () => downloadPlan('void-seminar-plan-backup.json');
+  replaceButton.onclick = () => {
+    if (!pendingPlan) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(pendingPlan));
+    } catch {
+      $('#importSummary').textContent = 'This browser could not save the imported plan. Your current plan is still loaded.';
+      return;
+    }
+    items = pendingPlan;
+    dragId = selectedId = null;
+    render();
+    importDialog.close();
+  };
+  importDialog.onclose = () => { pendingPlan = null; };
   render();
   </script>
 </body></html>
