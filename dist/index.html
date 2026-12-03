@@ -43,7 +43,7 @@
     <aside class="sidebar panel"><div class="panel-head"><div><h2>Unscheduled seminars</h2><div class="small">Drag or tap to schedule · Copy makes another card</div></div></div><div id="pool"></div><div class="legend"><span><i class="dot"></i>Proposed</span><span><i class="dot confirmed"></i>Confirmed</span></div></aside>
 <section class="board panel"><div class="panel-head"><div><h2>Weekend room plan</h2><div class="small">Loose festival guide: Fri 2–10 · Sat 12–10 · Sun 12–6. You can schedule outside the highlighted hours.</div></div><div class="small">Capacity: Bunker 30 · Think Tank 15 · Birdsnest 20</div></div><div class="days" id="grid"></div></section>
   </main>
-  <dialog id="editor"><form method="dialog" class="form" id="form"><h3>Seminar details</h3><input type="hidden" id="editId"><label class="field wide">Instructor<input id="instructor" required></label><label class="field wide">Subject<input id="subject"></label><label class="field">Duration (hours)<input id="duration" type="number" min="0.5" max="15" step="0.5" inputmode="decimal" required></label><label class="field">Priority<select id="priority"><option value="1">Most likely</option><option value="2">Second most likely</option><option value="3">Possible return</option><option value="4">Other idea</option></select></label><label class="wide"><input id="confirmed" type="checkbox"> Confirmed (green)</label><div class="form-actions"><button class="btn light" value="cancel">Cancel</button><button class="btn primary" id="save" value="default">Save</button></div></form></dialog>
+  <dialog id="editor"><form method="dialog" class="form" id="form"><h3>Seminar details</h3><input type="hidden" id="editId"><label class="field wide">Instructor<input id="instructor" required></label><label class="field wide">Subject<input id="subject"></label><label class="field">Duration (hours)<input id="duration" type="number" min="0.5" max="15" step="0.5" inputmode="decimal" required></label><label class="field">Priority<select id="priority"><option value="1">Most likely</option><option value="2">Second most likely</option><option value="3">Possible return</option><option value="4">Other idea</option></select></label><label class="field">Day<select id="editDay"></select></label><label class="field">Room<select id="editRoom"></select></label><label class="field">Start time<select id="editStart"></select></label><label class="wide"><input id="confirmed" type="checkbox"> Confirmed (green)</label><div class="form-actions"><button class="btn light" value="cancel">Cancel</button><button class="btn primary" id="save" value="default">Save</button></div></form></dialog>
   <script>
   const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15},birdsnest:{name:'Birdsnest',cap:20}}, DAYS=['Friday','Saturday','Sunday'];
   const defaults=[
@@ -126,8 +126,69 @@
     DAYS.forEach(day=>Object.keys(ROOMS).forEach(room=>{let lane=document.createElement('div');lane.className='timeline lane'+(selectedId?' place-ready':'');lane.dataset.day=day;lane.dataset.room=room;lane.setAttribute('aria-label',`${day} ${ROOMS[room].name}`);let [open,close]=TIMES[day],span=GRID_END-GRID_START,openPct=((open-GRID_START)/span)*100,closePct=((close-GRID_START)/span)*100;lane.style.background=`linear-gradient(to bottom,#ece7df 0 ${openPct}%,transparent ${openPct}% ${closePct}%,#ece7df ${closePct}% 100%),repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--slot) - 1px),#ded8d0 calc(var(--slot) - 1px),#ded8d0 var(--slot))`;lane.ondragover=e=>{e.preventDefault();lane.classList.add('drop-hint')};lane.ondragleave=()=>lane.classList.remove('drop-hint');lane.ondrop=e=>{e.preventDefault();lane.classList.remove('drop-hint');let i=items.find(x=>x.id===dragId);if(i)place(i,lane,e.clientY)};lane.onclick=e=>{if(e.target.closest('.event')||!selectedId)return;let i=items.find(x=>x.id===selectedId);if(i)place(i,lane,e.clientY)};items.filter(i=>i.day===day&&i.room===room).forEach(i=>{let el=card(i,true);el.style.top=`${(i.start-GRID_START)*56}px`;el.style.height=`${i.duration*56-4}px`;if(conflicts(i))el.classList.add('conflict');lane.append(el)});g.append(lane)}))}
   function conflicts(a){if(!a.day)return false;return items.some(b=>b.id!==a.id&&b.day===a.day&&b.room===a.room&&a.start<b.start+b.duration&&b.start<a.start+a.duration)}
   function metrics(){let scheduled=items.filter(i=>i.day),used=scheduled.reduce((n,i)=>n+i.duration,0),total=(GRID_END-GRID_START)*DAYS.length*Object.keys(ROOMS).length,open=total-used,roomSeats=Object.values(ROOMS).reduce((n,room)=>n+(room.cap ?? 0),0),seatTotal=(GRID_END-GRID_START)*DAYS.length*roomSeats,seatUsed=scheduled.reduce((n,i)=>n+i.duration*(capacityFor(i) ?? 0),0),conf=scheduled.filter(conflicts).length;$('#scheduledCount').textContent=scheduled.length;$('#openHours').textContent=open.toFixed(1);$('#seatHours').textContent=Math.round(seatTotal-seatUsed);$('#conflictCount').textContent=conf;$('#poolCount').textContent=items.length-scheduled.length;let note=$('#notice'),selected=items.find(i=>i.id===selectedId);note.className='notice'+(selected?' show selection':conf?' show':'');note.textContent=selected?`${selected.instructor} selected. Tap a room at the desired start time to place this ${selected.duration}-hour class. Tap the card again to cancel.`:conf?`${conf} class block${conf===1?'':'s'} overlap. Move the red-outlined cards to resolve.`:''}
-  function openEditor(i={}){$('#editId').value=i.id||'';$('#instructor').value=i.instructor||'';$('#subject').value=i.subject||'';$('#duration').value=String(i.duration||2);$('#priority').value=String(i.priority||4);$('#confirmed').checked=Boolean(i.confirmed);$('#editor').showModal()}
-  $('#add').onclick=()=>openEditor();$('#save').onclick=e=>{e.preventDefault();let duration=+$('#duration').value;if(!$('#instructor').value.trim()||!$('#form').reportValidity()||duration<.5||duration>15)return;let id=$('#editId').value,i=items.find(x=>x.id===id);if(!i){i={id:'s'+Date.now()};items.push(i)}Object.assign(i,{instructor:$('#instructor').value.trim(),subject:$('#subject').value.trim(),duration,confirmed:$('#confirmed').checked,priority:+$('#priority').value});$('#editor').close();render()};
+  const editDay = $('#editDay'), editRoom = $('#editRoom'), editStart = $('#editStart');
+  editDay.replaceChildren(new Option('Unscheduled', ''), ...DAYS.map(day => new Option(day)));
+  editRoom.replaceChildren(new Option('Choose a room', ''), ...Object.entries(ROOMS).map(([key, room]) => new Option(room.name, key)));
+  const startTimes = Array.from({length: (GRID_END - GRID_START) * 2}, (_, index) => GRID_START + index / 2);
+
+  function updateSchedulingFields() {
+    editRoom.disabled = editStart.disabled = !editDay.value;
+    editRoom.required = editStart.required = Boolean(editDay.value);
+    editStart.setCustomValidity('');
+  }
+
+  editDay.onchange = updateSchedulingFields;
+  editStart.onchange = $('#duration').oninput = () => editStart.setCustomValidity('');
+
+  function openEditor(i = {}) {
+    $('#editId').value = i.id || '';
+    $('#instructor').value = i.instructor || '';
+    $('#subject').value = i.subject || '';
+    $('#duration').value = String(i.duration || 2);
+    $('#priority').value = String(i.priority || 4);
+    $('#confirmed').checked = Boolean(i.confirmed);
+    editDay.value = i.day || '';
+    editRoom.value = i.room || '';
+    const times = i.start != null && !startTimes.includes(i.start)
+      ? [...startTimes, i.start].sort((a, b) => a - b)
+      : startTimes;
+    editStart.replaceChildren(new Option('Choose a start time', ''), ...times.map(time => new Option(fmt(time), String(time))));
+    editStart.value = i.start ?? '';
+    updateSchedulingFields();
+    $('#editor').showModal();
+  }
+  $('#add').onclick = () => openEditor();
+  $('#save').onclick = event => {
+    event.preventDefault();
+    const instructor = $('#instructor').value.trim();
+    const duration = Number($('#duration').value);
+    const day = editDay.value, room = editRoom.value, start = Number(editStart.value);
+    editStart.setCustomValidity(day && editStart.value && start + duration > GRID_END
+      ? 'Choose an earlier start time so the class ends by midnight.'
+      : '');
+    if (!$('#form').reportValidity() || !instructor) return;
+
+    const id = $('#editId').value;
+    let item = items.find(item => item.id === id);
+    if (!item) {
+      item = {id: 's' + Date.now()};
+      items.push(item);
+    }
+    Object.assign(item, {
+      instructor, subject: $('#subject').value.trim(), duration,
+      confirmed: $('#confirmed').checked, priority: Number($('#priority').value)
+    });
+    if (day) {
+      Object.assign(item, {day, room, start});
+    } else {
+      delete item.day;
+      delete item.room;
+      delete item.start;
+    }
+    selectedId = null;
+    $('#editor').close();
+    render();
+  };
   $('#reset').onclick=()=>{if(confirm('Reset to the original working plan? Your drag-and-drop changes will be removed.')){items=structuredClone(defaults);render()}};
   function downloadPlan(filename) {
     const file = new Blob([JSON.stringify(items, null, 2)], {type: 'application/json'});
