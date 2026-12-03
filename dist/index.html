@@ -68,7 +68,21 @@
   items.forEach(item=>{if(LAST_YEAR_IDS.includes(item.id))item.priority=3});
   const $=s=>document.querySelector(s), fmt=t=>{let h=Math.floor(t),m=t%1?':30':':00',ap=h>=12?'PM':'AM';h=h%12||12;return h+m+' '+ap};
   function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(items))}
-  function render(){renderPool();renderGrid();metrics();saveState()}
+  const outreachLabels = {
+    'jenna-finance': 'Fundraiser proposed',
+    evan: 'Follow-up pending'
+  };
+
+  function render() {
+    renderPool();
+    renderGrid();
+    for (const [id, label] of Object.entries(outreachLabels)) {
+      const cardDetails = $(`[data-id="${id}"] .meta`);
+      cardDetails?.append(` · ${label}`);
+    }
+    metrics();
+    saveState();
+  }
   function duplicateItem(i){let copy=structuredClone(i);copy.id='copy-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);delete copy.day;delete copy.room;delete copy.start;items.push(copy);selectedId=copy.id;render()}
   function capacityFor(i){return i.room==='bunker'&&i.bunkerCap?i.bunkerCap:ROOMS[i.room]?.cap}
   function card(i,scheduled=false){let el=document.createElement('div'),capNote=scheduled?` · cap ${capacityFor(i)}`:i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title">${i.instructor}</div><div class="meta">${i.subject||'Subject TBD'} · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button><button class="duplicate" title="Duplicate class">⧉</button>':'<div class="card-actions"><button class="duplicate" title="Duplicate class">Copy</button><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('duplicate')){duplicateItem(i)}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
