@@ -97,10 +97,12 @@
     }
     return [...uniqueCards.values()];
   }
-  function needsThinkTank(item) {
+  function requiredRoomFor(item) {
     const instructor = item.instructor.trim().toLowerCase();
-    return item.id === 'bill' || item.id === 'sharky'
-      || ['bill canales', 'bill canalas', 'sharky'].includes(instructor);
+    if (item.id === 'bill' || item.id === 'sharky'
+        || ['bill canales', 'bill canalas', 'sharky'].includes(instructor)) return 'think';
+    if (item.id === 'gordon-bryan-eagle' || instructor === 'gordon combs & bryan burke') return 'bunker';
+    return null;
   }
 
   items = applyRosterUpdates(items);
@@ -115,7 +117,8 @@
 
   function render() {
     for (const item of items) {
-      if (item.day && needsThinkTank(item)) item.room = 'think';
+      const requiredRoom = requiredRoomFor(item);
+      if (item.day && requiredRoom) item.room = requiredRoom;
     }
     renderPool();
     renderGrid();
@@ -128,11 +131,12 @@
   }
   function duplicateItem(i){let copy=structuredClone(i);copy.id='copy-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);delete copy.day;delete copy.room;delete copy.start;items.push(copy);selectedId=copy.id;render()}
   function capacityFor(i){return i.room==='bunker'&&i.bunkerCap?i.bunkerCap:ROOMS[i.room]?.cap}
-  function card(i,scheduled=false){let el=document.createElement('div'),capNote=scheduled?` · cap ${capacityFor(i) ?? 'TBD'}`:needsThinkTank(i)?' · Think Tank only · cap 15':i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title"></div><div class="meta"> · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button>':'<div class="card-actions"><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.querySelector('.title').textContent=i.instructor;el.querySelector('.meta').prepend(i.subject||'Subject TBD');el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
+  function card(i,scheduled=false){let el=document.createElement('div'),requiredRoom=requiredRoomFor(i),capNote=scheduled?` · cap ${capacityFor(i) ?? 'TBD'}`:requiredRoom?` · ${ROOMS[requiredRoom].name} only · cap ${capacityFor({...i, room: requiredRoom})}`:i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title"></div><div class="meta"> · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button>':'<div class="card-actions"><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.querySelector('.title').textContent=i.instructor;el.querySelector('.meta').prepend(i.subject||'Subject TBD');el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
   function renderPool(){let p=$('#pool');p.innerHTML='';items.filter(i=>!i.day).sort((a,b)=>a.priority-b.priority).forEach(i=>p.append(card(i)));p.ondragover=e=>e.preventDefault();p.ondrop=e=>{e.preventDefault();let i=items.find(x=>x.id===dragId);if(i){delete i.day;delete i.room;delete i.start;render()}}}
   function place(i,lane,clientY){
-    if (needsThinkTank(i) && lane.dataset.room !== 'think') {
-      alert('This seminar must be scheduled in Think Tank.');
+    const requiredRoom = requiredRoomFor(i);
+    if (requiredRoom && lane.dataset.room !== requiredRoom) {
+      alert(`This seminar must be scheduled in ${ROOMS[requiredRoom].name}.`);
       return;
     }
     let day=lane.dataset.day,room=lane.dataset.room,rect=lane.getBoundingClientRect(),raw=GRID_START+(clientY-rect.top)/rect.height*(GRID_END-GRID_START),start=Math.round(raw*2)/2;start=Math.max(GRID_START,Math.min(start,GRID_END-i.duration));Object.assign(i,{day,room,start});selectedId=null;render()}
@@ -163,9 +167,10 @@
     $('#priority').value = String(i.priority || 4);
     $('#confirmed').checked = Boolean(i.confirmed);
     editDay.value = i.day || '';
-    const rooms = i.id && needsThinkTank(i) ? [['think', ROOMS.think]] : Object.entries(ROOMS);
+    const requiredRoom = i.id ? requiredRoomFor(i) : null;
+    const rooms = requiredRoom ? [[requiredRoom, ROOMS[requiredRoom]]] : Object.entries(ROOMS);
     editRoom.replaceChildren(new Option('Choose a room', ''), ...rooms.map(([key, room]) => new Option(room.name, key)));
-    editRoom.value = rooms.length === 1 ? 'think' : i.room || '';
+    editRoom.value = requiredRoom || i.room || '';
     const times = i.start != null && !startTimes.includes(i.start)
       ? [...startTimes, i.start].sort((a, b) => a - b)
       : startTimes;
@@ -202,7 +207,7 @@
       confirmed: $('#confirmed').checked, priority: Number($('#priority').value)
     });
     if (day) {
-      Object.assign(item, {day, room: needsThinkTank(item) ? 'think' : room, start});
+      Object.assign(item, {day, room: requiredRoomFor(item) || room, start});
     } else {
       delete item.day;
       delete item.room;
