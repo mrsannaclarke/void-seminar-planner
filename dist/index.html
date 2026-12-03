@@ -41,11 +41,11 @@
   <div class="notice" id="notice"></div>
   <main>
     <aside class="sidebar panel"><div class="panel-head"><div><h2>Unscheduled seminars</h2><div class="small">Drag or tap to schedule · Copy makes another card</div></div></div><div id="pool"></div><div class="legend"><span><i class="dot"></i>Proposed</span><span><i class="dot confirmed"></i>Confirmed</span></div></aside>
-    <section class="board panel"><div class="panel-head"><div><h2>Weekend room plan</h2><div class="small">Loose festival guide: Fri 2–10 · Sat 12–10 · Sun 12–6. You can schedule outside the highlighted hours.</div></div><div class="small">Capacity: Bunker 30 · Think Tank 15 · Birdsnest TBD</div></div><div class="days" id="grid"></div></section>
+<section class="board panel"><div class="panel-head"><div><h2>Weekend room plan</h2><div class="small">Loose festival guide: Fri 2–10 · Sat 12–10 · Sun 12–6. You can schedule outside the highlighted hours.</div></div><div class="small">Capacity: Bunker 30 · Think Tank 15 · Birdsnest 20</div></div><div class="days" id="grid"></div></section>
   </main>
   <dialog id="editor"><form method="dialog" class="form" id="form"><h3>Seminar details</h3><input type="hidden" id="editId"><label class="field wide">Instructor<input id="instructor" required></label><label class="field wide">Subject<input id="subject"></label><label class="field">Duration (hours)<input id="duration" type="number" min="0.5" max="15" step="0.5" inputmode="decimal" required></label><label class="field">Priority<select id="priority"><option value="1">Most likely</option><option value="2">Second most likely</option><option value="3">Possible return</option><option value="4">Other idea</option></select></label><div class="form-actions"><button class="btn light" value="cancel">Cancel</button><button class="btn primary" id="save" value="default">Save</button></div></form></dialog>
   <script>
-  const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15},birdsnest:{name:'Birdsnest',cap:null}}, DAYS=['Friday','Saturday','Sunday'];
+  const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15},birdsnest:{name:'Birdsnest',cap:20}}, DAYS=['Friday','Saturday','Sunday'];
   const defaults=[
     {id:'jessie',instructor:'Jessie Fora',subject:'Seminar',duration:1.5,priority:1,confirmed:true},
     {id:'joao-snake',instructor:'Joao Bosco',subject:'Snake Seminar',duration:2,priority:2},
