@@ -36,7 +36,8 @@
   const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15}}, DAYS=['Friday','Saturday','Sunday'];
   const defaults=[
     {id:'jessie',instructor:'Jessie Fora',subject:'Seminar',duration:1.5,priority:1,confirmed:true},
-    {id:'jason',instructor:'Jason Kundell',subject:'Snake seminar',duration:2,priority:2},
+    {id:'joao-snake',instructor:'Joao Bosco',subject:'Snake Seminar',duration:2,priority:2},
+    {id:'gordon-bryan-eagle',instructor:'Gordon Combs & Bryan Burke',subject:'Eagle Drawing',duration:2,priority:1,confirmed:true},
     {id:'sharky',instructor:'Sharky',subject:'Tattoo history',duration:2,priority:2},
     {id:'jaylind',instructor:'Jaylind',subject:'Skin Deep seminar',duration:2.5,priority:1},
     {id:'evan',instructor:'Evan Wilson',subject:'Calligraphy',duration:3,priority:3},
@@ -44,7 +45,6 @@
     {id:'bill',instructor:'Bill Canales',subject:'Seminar',duration:7,priority:1},
     {id:'shawn',instructor:'Shawn Barber',subject:'Skull Painting in Oil',duration:2,priority:3,bunkerCap:25},
     {id:'deb',instructor:'Deb Yarian',subject:'Talk & Q&A w/ Deb',duration:3,priority:3},
-    {id:'jessie-foundations',instructor:'Jessie Fora',subject:'Foundations of Lettering',duration:2,priority:3},
     {id:'jessie-irene-script',instructor:'Irene Takahashi-Coker',subject:'Stylized Script',duration:3,priority:3,confirmed:true},
     {id:'juan-machine-1',instructor:'Juan Puente',subject:'Tattoo Machine',duration:5,priority:3},
     {id:'jenna-finance',instructor:'Jenna Goldin',subject:'Freelance Finance',duration:2,priority:3},
@@ -57,14 +57,15 @@
   ];
   const STORAGE_KEY='void-seminar-plan-v2';
   let items=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||structuredClone(defaults), dragId=null, selectedId=null;
-  items=items.filter(item=>item.id!=='juan-machine-2');
+  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason']);
+  items = items.filter(item => !retiredCards.has(item.id));
   defaults.forEach(item=>{if(!items.some(existing=>existing.id===item.id))items.push(structuredClone(item))});
   let paintingClass=items.find(item=>item.id==='shawn');if(paintingClass)paintingClass.bunkerCap=25;
   const BILL_DURATION_MIGRATION_KEY='void-seminar-bill-7-v1';
   if(!localStorage.getItem(BILL_DURATION_MIGRATION_KEY)){let billClass=items.find(item=>item.id==='bill');if(billClass)billClass.duration=7;localStorage.setItem(BILL_DURATION_MIGRATION_KEY,'1')}
   let jessieClass=items.find(item=>item.id==='jessie');if(jessieClass)jessieClass.confirmed=true;
   let ireneClass=items.find(item=>item.id==='jessie-irene-script');if(ireneClass)Object.assign(ireneClass,{instructor:'Irene Takahashi-Coker',confirmed:true});
-  const LAST_YEAR_IDS=['deb','jessie-foundations','jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
+  const LAST_YEAR_IDS=['deb','jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
   items.forEach(item=>{if(LAST_YEAR_IDS.includes(item.id))item.priority=3});
   const $=s=>document.querySelector(s), fmt=t=>{let h=Math.floor(t),m=t%1?':30':':00',ap=h>=12?'PM':'AM';h=h%12||12;return h+m+' '+ap};
   function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(items))}
