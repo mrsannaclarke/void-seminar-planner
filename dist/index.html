@@ -97,6 +97,12 @@
     }
     return [...uniqueCards.values()];
   }
+  function needsThinkTank(item) {
+    const instructor = item.instructor.trim().toLowerCase();
+    return item.id === 'bill' || item.id === 'sharky'
+      || ['bill canales', 'bill canalas', 'sharky'].includes(instructor);
+  }
+
   items = applyRosterUpdates(items);
   const BILL_DURATION_MIGRATION_KEY='void-seminar-bill-7-v1';
   if(!localStorage.getItem(BILL_DURATION_MIGRATION_KEY)){let billClass=items.find(item=>item.id==='bill');if(billClass)billClass.duration=7;localStorage.setItem(BILL_DURATION_MIGRATION_KEY,'1')}
@@ -108,6 +114,9 @@
   };
 
   function render() {
+    for (const item of items) {
+      if (item.day && needsThinkTank(item)) item.room = 'think';
+    }
     renderPool();
     renderGrid();
     for (const [id, label] of Object.entries(outreachLabels)) {
@@ -119,16 +128,21 @@
   }
   function duplicateItem(i){let copy=structuredClone(i);copy.id='copy-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);delete copy.day;delete copy.room;delete copy.start;items.push(copy);selectedId=copy.id;render()}
   function capacityFor(i){return i.room==='bunker'&&i.bunkerCap?i.bunkerCap:ROOMS[i.room]?.cap}
-  function card(i,scheduled=false){let el=document.createElement('div'),capNote=scheduled?` · cap ${capacityFor(i) ?? 'TBD'}`:i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title"></div><div class="meta"> · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button>':'<div class="card-actions"><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.querySelector('.title').textContent=i.instructor;el.querySelector('.meta').prepend(i.subject||'Subject TBD');el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
+  function card(i,scheduled=false){let el=document.createElement('div'),capNote=scheduled?` · cap ${capacityFor(i) ?? 'TBD'}`:needsThinkTank(i)?' · Think Tank only · cap 15':i.bunkerCap?` · Bunker cap ${i.bunkerCap}`:'';el.className=(scheduled?'event':'pool-card')+' p'+i.priority+(i.confirmed?' confirmed':'')+(!scheduled&&selectedId===i.id?' selected':'');el.draggable=true;el.dataset.id=i.id;el.innerHTML=`<div class="title"></div><div class="meta"> · ${i.duration} hr${i.duration===1?'':'s'}${i.confirmed?' · Confirmed':''}${capNote}</div>${scheduled?'<button class="remove" title="Return to pool">×</button>':'<div class="card-actions"><button class="edit-card" title="Edit seminar">Edit</button></div>'}`;el.querySelector('.title').textContent=i.instructor;el.querySelector('.meta').prepend(i.subject||'Subject TBD');el.addEventListener('dragstart',()=>{dragId=i.id;selectedId=null});el.addEventListener('click',e=>{if(e.target.classList.contains('remove')){delete i.day;delete i.room;delete i.start;selectedId=null;render()}else if(e.target.classList.contains('edit-card')){openEditor(i)}else if(scheduled){openEditor(i)}else{selectedId=selectedId===i.id?null:i.id;render()}});return el}
   function renderPool(){let p=$('#pool');p.innerHTML='';items.filter(i=>!i.day).sort((a,b)=>a.priority-b.priority).forEach(i=>p.append(card(i)));p.ondragover=e=>e.preventDefault();p.ondrop=e=>{e.preventDefault();let i=items.find(x=>x.id===dragId);if(i){delete i.day;delete i.room;delete i.start;render()}}}
-  function place(i,lane,clientY){let day=lane.dataset.day,room=lane.dataset.room,rect=lane.getBoundingClientRect(),raw=GRID_START+(clientY-rect.top)/rect.height*(GRID_END-GRID_START),start=Math.round(raw*2)/2;start=Math.max(GRID_START,Math.min(start,GRID_END-i.duration));Object.assign(i,{day,room,start});selectedId=null;render()}
+  function place(i,lane,clientY){
+    if (needsThinkTank(i) && lane.dataset.room !== 'think') {
+      alert('This seminar must be scheduled in Think Tank.');
+      return;
+    }
+    let day=lane.dataset.day,room=lane.dataset.room,rect=lane.getBoundingClientRect(),raw=GRID_START+(clientY-rect.top)/rect.height*(GRID_END-GRID_START),start=Math.round(raw*2)/2;start=Math.max(GRID_START,Math.min(start,GRID_END-i.duration));Object.assign(i,{day,room,start});selectedId=null;render()}
   function renderGrid(){let g=$('#grid');g.style.setProperty('--room-columns', DAYS.length * Object.keys(ROOMS).length);g.innerHTML='<div class="corner"></div>'+DAYS.map(d=>`<div class="day" style="grid-column:span ${Object.keys(ROOMS).length}">${d}</div>`).join('')+'<div class="corner"></div>'+DAYS.flatMap(d=>Object.entries(ROOMS).map(([k,r])=>`<div class="room-head ${k}">${r.name}<br><span class="small">capacity ${r.cap ?? 'TBD'}</span></div>`)).join('');let tc=document.createElement('div');tc.className='timeline time-col';for(let h=GRID_START;h<GRID_END;h++){let x=document.createElement('div');x.className='time';x.textContent=fmt(h);tc.append(x)}g.append(tc);
     DAYS.forEach(day=>Object.keys(ROOMS).forEach(room=>{let lane=document.createElement('div');lane.className='timeline lane'+(selectedId?' place-ready':'');lane.dataset.day=day;lane.dataset.room=room;lane.setAttribute('aria-label',`${day} ${ROOMS[room].name}`);let [open,close]=TIMES[day],span=GRID_END-GRID_START,openPct=((open-GRID_START)/span)*100,closePct=((close-GRID_START)/span)*100;lane.style.background=`linear-gradient(to bottom,#ece7df 0 ${openPct}%,transparent ${openPct}% ${closePct}%,#ece7df ${closePct}% 100%),repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--slot) - 1px),#ded8d0 calc(var(--slot) - 1px),#ded8d0 var(--slot))`;lane.ondragover=e=>{e.preventDefault();lane.classList.add('drop-hint')};lane.ondragleave=()=>lane.classList.remove('drop-hint');lane.ondrop=e=>{e.preventDefault();lane.classList.remove('drop-hint');let i=items.find(x=>x.id===dragId);if(i)place(i,lane,e.clientY)};lane.onclick=e=>{if(e.target.closest('.event')||!selectedId)return;let i=items.find(x=>x.id===selectedId);if(i)place(i,lane,e.clientY)};items.filter(i=>i.day===day&&i.room===room).forEach(i=>{let el=card(i,true);el.style.top=`${(i.start-GRID_START)*56}px`;el.style.height=`${i.duration*56-4}px`;if(conflicts(i))el.classList.add('conflict');lane.append(el)});g.append(lane)}))}
   function conflicts(a){if(!a.day)return false;return items.some(b=>b.id!==a.id&&b.day===a.day&&b.room===a.room&&a.start<b.start+b.duration&&b.start<a.start+a.duration)}
   function metrics(){let scheduled=items.filter(i=>i.day),used=scheduled.reduce((n,i)=>n+i.duration,0),total=(GRID_END-GRID_START)*DAYS.length*Object.keys(ROOMS).length,open=total-used,roomSeats=Object.values(ROOMS).reduce((n,room)=>n+(room.cap ?? 0),0),seatTotal=(GRID_END-GRID_START)*DAYS.length*roomSeats,seatUsed=scheduled.reduce((n,i)=>n+i.duration*(capacityFor(i) ?? 0),0),conf=scheduled.filter(conflicts).length;$('#scheduledCount').textContent=scheduled.length;$('#openHours').textContent=open.toFixed(1);$('#seatHours').textContent=Math.round(seatTotal-seatUsed);$('#conflictCount').textContent=conf;$('#poolCount').textContent=items.length-scheduled.length;let note=$('#notice'),selected=items.find(i=>i.id===selectedId);note.className='notice'+(selected?' show selection':conf?' show':'');note.textContent=selected?`${selected.instructor} selected. Tap a room at the desired start time to place this ${selected.duration}-hour class. Tap the card again to cancel.`:conf?`${conf} class block${conf===1?'':'s'} overlap. Move the red-outlined cards to resolve.`:''}
   const editDay = $('#editDay'), editRoom = $('#editRoom'), editStart = $('#editStart');
   editDay.replaceChildren(new Option('Unscheduled', ''), ...DAYS.map(day => new Option(day)));
-  editRoom.replaceChildren(new Option('Choose a room', ''), ...Object.entries(ROOMS).map(([key, room]) => new Option(room.name, key)));
+
   const startTimes = Array.from({length: (GRID_END - GRID_START) * 2}, (_, index) => GRID_START + index / 2);
 
   function updateSchedulingFields() {
@@ -149,7 +163,9 @@
     $('#priority').value = String(i.priority || 4);
     $('#confirmed').checked = Boolean(i.confirmed);
     editDay.value = i.day || '';
-    editRoom.value = i.room || '';
+    const rooms = i.id && needsThinkTank(i) ? [['think', ROOMS.think]] : Object.entries(ROOMS);
+    editRoom.replaceChildren(new Option('Choose a room', ''), ...rooms.map(([key, room]) => new Option(room.name, key)));
+    editRoom.value = rooms.length === 1 ? 'think' : i.room || '';
     const times = i.start != null && !startTimes.includes(i.start)
       ? [...startTimes, i.start].sort((a, b) => a - b)
       : startTimes;
@@ -186,7 +202,7 @@
       confirmed: $('#confirmed').checked, priority: Number($('#priority').value)
     });
     if (day) {
-      Object.assign(item, {day, room, start});
+      Object.assign(item, {day, room: needsThinkTank(item) ? 'think' : room, start});
     } else {
       delete item.day;
       delete item.room;
