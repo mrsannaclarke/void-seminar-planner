@@ -60,7 +60,6 @@
     {id:'juan-machine-1',instructor:'Juan Puente',subject:'Tattoo Machine',duration:5,priority:3},
     {id:'jenna-finance',instructor:'Jenna Goldin',subject:'Freelance Finance',duration:2,priority:3},
     {id:'dan-coil',instructor:'Dan Gilsdorf',subject:'Coil Machine Fundamentals',duration:2,priority:3},
-    {id:'jessie-vic-design',instructor:'Jessie Jay & Vic Steinman',subject:'Graphic Design',duration:3,priority:3},
     {id:'tamara',instructor:'Tamara Santibanez',subject:'',duration:2,priority:4},
     {id:'christy',instructor:'Christy Fish',subject:'Cover-ups',duration:2,priority:4},
     {id:'ricky-g',instructor:'Ricky G',subject:'',duration:2,priority:4},
@@ -70,17 +69,20 @@
   ];
   const STORAGE_KEY='void-seminar-plan-v2';
   let items=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||structuredClone(defaults), dragId=null, selectedId=null;
-  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason', 'deb']);
-  const LAST_YEAR_IDS=['jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
+  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason', 'deb', 'jessie-vic-design']);
+  const LAST_YEAR_IDS=['jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','shawn'];
   function migrateRoom(item) {
     if (item.room === 'birdsnest') item.room = 'lobby';
   }
 
   function applyRosterUpdates(plan) {
     plan.forEach(migrateRoom);
-    const activeCards = plan.filter(item =>
-      !retiredCards.has(item.id) && !/^deb\s+yarian$/i.test(item.instructor.trim())
-    );
+    const activeCards = plan.filter(item => {
+      const instructor = item.instructor.trim().toLowerCase().replace(/\s+/g, ' ');
+      return !retiredCards.has(item.id)
+        && instructor !== 'deb yarian'
+        && instructor !== 'jessie jay & vic steinman';
+    });
     for (const card of defaults) {
       if (!activeCards.some(item => item.id === card.id)) activeCards.push(structuredClone(card));
     }
