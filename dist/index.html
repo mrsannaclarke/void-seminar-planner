@@ -41,11 +41,11 @@
   <div class="notice" id="notice"></div>
   <main>
     <aside class="sidebar panel"><div class="panel-head"><div><h2>Unscheduled seminars</h2><div class="small">Drag or tap to schedule</div></div></div><div id="pool"></div><div class="legend"><span><i class="dot"></i>Proposed</span><span><i class="dot confirmed"></i>Confirmed</span></div></aside>
-<section class="board panel"><div class="panel-head"><div><h2>Weekend room plan</h2><div class="small">Loose festival guide: Fri 2–10 · Sat 12–10 · Sun 12–6. You can schedule outside the highlighted hours.</div></div><div class="small">Capacity: Bunker 30 · Think Tank 15 · Birdsnest 20</div></div><div class="days" id="grid"></div></section>
+<section class="board panel"><div class="panel-head"><div><h2>Weekend room plan</h2><div class="small">Loose festival guide: Fri 2–10 · Sat 12–10 · Sun 12–6. You can schedule outside the highlighted hours.</div></div><div class="small">Capacity: Bunker 30 · Think Tank 15 · Lobby 20</div></div><div class="days" id="grid"></div></section>
   </main>
   <dialog id="editor"><form method="dialog" class="form" id="form"><h3>Seminar details</h3><input type="hidden" id="editId"><label class="field wide">Instructor<input id="instructor" required></label><label class="field wide">Subject<input id="subject"></label><label class="field">Duration (hours)<input id="duration" type="number" min="0.5" max="15" step="0.5" inputmode="decimal" required></label><label class="field">Priority<select id="priority"><option value="1">Most likely</option><option value="2">Second most likely</option><option value="3">Possible return</option><option value="4">Other idea</option></select></label><label class="field">Day<select id="editDay"></select></label><label class="field">Room<select id="editRoom"></select></label><label class="field">Start time<select id="editStart"></select></label><label class="wide"><input id="confirmed" type="checkbox"> Confirmed (green)</label><div class="form-actions"><button type="button" class="btn light" id="copySeminar" hidden>Copy</button><button class="btn light" value="cancel">Cancel</button><button class="btn primary" id="save" value="default">Save</button></div></form></dialog>
   <script>
-  const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15},birdsnest:{name:'Birdsnest',cap:20}}, DAYS=['Friday','Saturday','Sunday'];
+  const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15},lobby:{name:'Lobby',cap:20}}, DAYS=['Friday','Saturday','Sunday'];
   const defaults=[
     {id:'jessie',instructor:'Jessie Fora',subject:'Seminar',duration:1.5,priority:1,confirmed:true},
     {id:'joao-snake',instructor:'Joao Bosco',subject:'Snake Seminar',duration:2,priority:2},
@@ -73,7 +73,12 @@
   let items=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||structuredClone(defaults), dragId=null, selectedId=null;
   const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason']);
   const LAST_YEAR_IDS=['deb','jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
+  function migrateRoom(item) {
+    if (item.room === 'birdsnest') item.room = 'lobby';
+  }
+
   function applyRosterUpdates(plan) {
+    plan.forEach(migrateRoom);
     const activeCards = plan.filter(item => !retiredCards.has(item.id));
     for (const card of defaults) {
       if (!activeCards.some(item => item.id === card.id)) activeCards.push(structuredClone(card));
@@ -241,6 +246,7 @@
           || (item.confirmed !== undefined && typeof item.confirmed !== 'boolean')
           || (item.bunkerCap !== undefined && (!Number.isInteger(item.bunkerCap) || item.bunkerCap < 1 || item.bunkerCap > ROOMS.bunker.cap))) throw invalid();
       ids.add(item.id);
+      migrateRoom(item);
       if (item.day === undefined && item.room === undefined && item.start === undefined) continue;
       if (!DAYS.includes(item.day) || !Object.hasOwn(ROOMS, item.room)
           || !Number.isFinite(item.start) || item.start < GRID_START || item.start >= GRID_END) throw invalid();
