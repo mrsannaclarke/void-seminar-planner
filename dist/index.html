@@ -54,7 +54,7 @@
     {id:'jaylind',instructor:'Jaylind',subject:'Skin Deep seminar',duration:2.5,priority:1},
     {id:'evan',instructor:'Evan Wilson',subject:'Calligraphy',duration:3,priority:3},
     {id:'chris',instructor:'Chris Conn',subject:'Drawing Seminar',duration:2,priority:3},
-    {id:'bill',instructor:'Bill Canales',subject:'Seminar',duration:7,priority:1},
+    {id:'bill',instructor:'Bill Canales',subject:'Drawing Japanese Dragons: Structure, Movement & Flow',duration:8,priority:1},
     {id:'shawn',instructor:'Shawn Barber',subject:'Skull Painting in Oil',duration:2,priority:3,bunkerCap:25},
     {id:'jessie-irene-script',instructor:'Irene Takahashi-Coker',subject:'Stylized Script',duration:3,priority:3,confirmed:true},
     {id:'juan-machine-1',instructor:'Juan Puente',subject:'Tattoo Machine',duration:5,priority:3},
@@ -86,6 +86,11 @@
       if (!activeCards.some(item => item.id === card.id)) activeCards.push(structuredClone(card));
     }
     for (const card of activeCards) {
+      if (card.id === 'bill' && card.duration === 7) {
+        const workshop = defaults.find(item => item.id === 'bill');
+        card.duration = workshop.duration;
+        if (!card.subject || card.subject === 'Seminar') card.subject = workshop.subject;
+      }
       if (card.id === 'shawn') card.bunkerCap = 25;
       if (card.id === 'jessie-irene-script' && card.instructor === 'Jessie Fora & Irene Shiori') {
         card.instructor = 'Irene Takahashi-Coker';
@@ -113,8 +118,6 @@
   }
 
   items = applyRosterUpdates(items);
-  const BILL_DURATION_MIGRATION_KEY='void-seminar-bill-7-v1';
-  if(!localStorage.getItem(BILL_DURATION_MIGRATION_KEY)){let billClass=items.find(item=>item.id==='bill');if(billClass)billClass.duration=7;localStorage.setItem(BILL_DURATION_MIGRATION_KEY,'1')}
   const $=s=>document.querySelector(s), fmt=t=>{let h=Math.floor(t),m=t%1?':30':':00',ap=h>=12?'PM':'AM';h=h%12||12;return h+m+' '+ap};
   function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(items))}
   const outreachLabels = {
