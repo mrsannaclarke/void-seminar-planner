@@ -51,13 +51,14 @@
     subject: 'How to Draw Snakes: Basic Mechanics and Movement',
     duration: 2, priority: 4, confirmed: true, bunkerCap: 20
   };
+  const evanSlot = {day:'Sunday', room:'bunker', start:15};
   const defaults=[
     snakeDemo,
     {id:'jessie',instructor:'Jessie Fora',subject:'Seminar',duration:1.5,priority:1,confirmed:true},
     {id:'gordon-bryan-eagle',instructor:'Gordon Combs & Bryan Burke',subject:'Eagle Drawing',duration:2,priority:1,confirmed:true},
     {id:'sharky',instructor:'Sharky',subject:'Tattoo history',duration:2,priority:2},
     {id:'jaylind',instructor:'Jaylind',subject:'Skin Deep seminar',duration:2.5,priority:1},
-    {id:'evan',instructor:'Evan Wilson',subject:'Calligraphy',duration:3,priority:3},
+    {id:'evan',instructor:'Evan Wilson',subject:'Calligraphy',duration:3,priority:3,confirmed:false},
     {id:'chris',instructor:'Chris Conn',subject:'Drawing Seminar',duration:2,priority:3},
     {id:'bill',instructor:'Bill Canales',subject:'Drawing Japanese Dragons: Structure, Movement & Flow',duration:8,priority:1},
     {id:'shawn',instructor:'Shawn Barber',subject:'Skull Painting in Oil',duration:3,priority:3,bunkerCap:25},
@@ -132,7 +133,18 @@
     return null;
   }
 
+  const evanPlacementKey = 'void-seminar-evan-sunday-v1';
+  let restoreEvan = !localStorage.getItem(evanPlacementKey);
   items = applyRosterUpdates(items);
+  if (restoreEvan) {
+    const evan = items.find(item => item.id === 'evan');
+    const {day, room, start} = evanSlot;
+    const placement = {...evan, day, room, start};
+    if (!evan.day && !items.some(item => item.day && item.instructor === evan.instructor)
+        && !conflicts(placement)) {
+      Object.assign(evan, {day, room, start});
+    }
+  }
   const $=s=>document.querySelector(s), fmt=t=>{let h=Math.floor(t),m=t%1?':30':':00',ap=h>=12?'PM':'AM';h=h%12||12;return h+m+' '+ap};
   function saveState(){localStorage.setItem(STORAGE_KEY,JSON.stringify(items))}
   const outreachLabels = {
@@ -153,6 +165,10 @@
     }
     metrics();
     saveState();
+    if (restoreEvan) {
+      localStorage.setItem(evanPlacementKey, '1');
+      restoreEvan = false;
+    }
   }
   function duplicateItem(i){let copy=structuredClone(i);copy.id='copy-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);delete copy.day;delete copy.room;delete copy.start;items.push(copy);selectedId=copy.id;render()}
   function capacityFor(i){return i.room==='bunker'&&i.bunkerCap?i.bunkerCap:ROOMS[i.room]?.cap}
@@ -242,7 +258,7 @@
     $('#editor').close();
     render();
   };
-  $('#reset').onclick=()=>{if(confirm('Reset to the original working plan? Your drag-and-drop changes will be removed.')){items=structuredClone(defaults);render()}};
+  $('#reset').onclick=()=>{if(confirm('Reset to the original working plan? Your drag-and-drop changes will be removed.')){items=structuredClone(defaults);Object.assign(items.find(item => item.id === 'evan'), evanSlot);render()}};
   function downloadPlan(filename) {
     const file = new Blob([JSON.stringify(items, null, 2)], {type: 'application/json'});
     const link = document.createElement('a');
