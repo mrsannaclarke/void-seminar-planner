@@ -54,14 +54,13 @@
   const defaults=[
     snakeDemo,
     {id:'jessie',instructor:'Jessie Fora',subject:'Seminar',duration:1.5,priority:1,confirmed:true},
-    {id:'joao-snake',instructor:'Joao Bosco',subject:'Snake Seminar',duration:2,priority:2},
     {id:'gordon-bryan-eagle',instructor:'Gordon Combs & Bryan Burke',subject:'Eagle Drawing',duration:2,priority:1,confirmed:true},
     {id:'sharky',instructor:'Sharky',subject:'Tattoo history',duration:2,priority:2},
     {id:'jaylind',instructor:'Jaylind',subject:'Skin Deep seminar',duration:2.5,priority:1},
     {id:'evan',instructor:'Evan Wilson',subject:'Calligraphy',duration:3,priority:3},
     {id:'chris',instructor:'Chris Conn',subject:'Drawing Seminar',duration:2,priority:3},
     {id:'bill',instructor:'Bill Canales',subject:'Drawing Japanese Dragons: Structure, Movement & Flow',duration:8,priority:1},
-    {id:'shawn',instructor:'Shawn Barber',subject:'Skull Painting in Oil',duration:2,priority:3,bunkerCap:25},
+    {id:'shawn',instructor:'Shawn Barber',subject:'Skull Painting in Oil',duration:3,priority:3,bunkerCap:25},
     {id:'jessie-irene-script',instructor:'Irene Takahashi-Coker',subject:'Stylized Script',duration:3,priority:3,confirmed:true},
     {id:'juan-machine-1',instructor:'Juan Puente',subject:'Tattoo Machine',duration:5,priority:3},
     {id:'jenna-finance',instructor:'Jenna Goldin',subject:'Freelance Finance',duration:2,priority:3},
@@ -73,9 +72,9 @@
   ];
   const STORAGE_KEY='void-seminar-plan-v2';
   let items=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||structuredClone(defaults), dragId=null, selectedId=null;
-  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason', 'deb', 'jessie-vic-design', 'liz', 'tamara']);
+  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason', 'deb', 'jessie-vic-design', 'liz', 'tamara', 'joao-snake']);
   const retiredInstructors = new Set([
-    'deb yarian', 'jessie jay & vic steinman', 'liz cook', 'tamara santibanez', 'tamara santibáñez'
+    'deb yarian', 'jessie jay & vic steinman', 'liz cook', 'tamara santibanez', 'tamara santibáñez', 'joao bosco', 'joão bosco'
   ]);
   const LAST_YEAR_IDS=['jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','shawn'];
   function migrateRoom(item) {
