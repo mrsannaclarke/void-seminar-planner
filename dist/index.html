@@ -46,7 +46,13 @@
   <dialog id="editor"><form method="dialog" class="form" id="form"><h3>Seminar details</h3><input type="hidden" id="editId"><label class="field wide">Instructor<input id="instructor" required></label><label class="field wide">Subject<input id="subject"></label><label class="field">Duration (hours)<input id="duration" type="number" min="0.5" max="15" step="0.5" inputmode="decimal" required></label><label class="field">Priority<select id="priority"><option value="1">Most likely</option><option value="2">Second most likely</option><option value="3">Possible return</option><option value="4">Other idea</option></select></label><label class="field">Day<select id="editDay"></select></label><label class="field">Room<select id="editRoom"></select></label><label class="field">Start time<select id="editStart"></select></label><label class="wide"><input id="confirmed" type="checkbox"> Confirmed (green)</label><div class="form-actions"><button type="button" class="btn light" id="copySeminar" hidden>Copy</button><button class="btn light" value="cancel">Cancel</button><button class="btn primary" id="save" value="default">Save</button></div></form></dialog>
   <script>
   const TIMES={Friday:[14,22],Saturday:[12,22],Sunday:[12,18]}, GRID_START=9, GRID_END=24, ROOMS={bunker:{name:'Bunker',cap:30},think:{name:'Think Tank',cap:15},lobby:{name:'Lobby',cap:20}}, DAYS=['Friday','Saturday','Sunday'];
+  const snakeDemo = {
+    id: 's1796667080281', instructor: 'Sung Song & Jason Kundell',
+    subject: 'How to Draw Snakes: Basic Mechanics and Movement',
+    duration: 2, priority: 4, confirmed: true, bunkerCap: 20
+  };
   const defaults=[
+    snakeDemo,
     {id:'jessie',instructor:'Jessie Fora',subject:'Seminar',duration:1.5,priority:1,confirmed:true},
     {id:'joao-snake',instructor:'Joao Bosco',subject:'Snake Seminar',duration:2,priority:2},
     {id:'gordon-bryan-eagle',instructor:'Gordon Combs & Bryan Burke',subject:'Eagle Drawing',duration:2,priority:1,confirmed:true},
@@ -82,7 +88,17 @@
       const instructor = item.instructor.trim().toLowerCase().replace(/\s+/g, ' ');
       return !retiredCards.has(item.id) && !retiredInstructors.has(instructor);
     });
+    for (const card of activeCards) {
+      const name = card.instructor.toLowerCase();
+      if (card.id === snakeDemo.id || (name.includes('sung song') && name.includes('jason kundell'))) {
+        card.instructor = snakeDemo.instructor;
+        card.bunkerCap = snakeDemo.bunkerCap;
+        if (card.duration === 2.5) card.duration = snakeDemo.duration;
+        if (/^snake seminar$/i.test(card.subject.trim())) card.subject = snakeDemo.subject;
+      }
+    }
     for (const card of defaults) {
+      if (card === snakeDemo && activeCards.some(item => item.instructor === snakeDemo.instructor)) continue;
       if (!activeCards.some(item => item.id === card.id)) activeCards.push(structuredClone(card));
     }
     for (const card of activeCards) {
