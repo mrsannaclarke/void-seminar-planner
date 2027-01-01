@@ -56,7 +56,6 @@
     {id:'chris',instructor:'Chris Conn',subject:'Drawing Seminar',duration:2,priority:3},
     {id:'bill',instructor:'Bill Canales',subject:'Seminar',duration:7,priority:1},
     {id:'shawn',instructor:'Shawn Barber',subject:'Skull Painting in Oil',duration:2,priority:3,bunkerCap:25},
-    {id:'deb',instructor:'Deb Yarian',subject:'Talk & Q&A w/ Deb',duration:3,priority:3},
     {id:'jessie-irene-script',instructor:'Irene Takahashi-Coker',subject:'Stylized Script',duration:3,priority:3,confirmed:true},
     {id:'juan-machine-1',instructor:'Juan Puente',subject:'Tattoo Machine',duration:5,priority:3},
     {id:'jenna-finance',instructor:'Jenna Goldin',subject:'Freelance Finance',duration:2,priority:3},
@@ -71,15 +70,17 @@
   ];
   const STORAGE_KEY='void-seminar-plan-v2';
   let items=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')||structuredClone(defaults), dragId=null, selectedId=null;
-  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason']);
-  const LAST_YEAR_IDS=['deb','jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
+  const retiredCards = new Set(['juan-machine-2', 'jessie-foundations', 'jason', 'deb']);
+  const LAST_YEAR_IDS=['jessie-irene-script','juan-machine-1','jenna-finance','evan','chris','dan-coil','jessie-vic-design','shawn'];
   function migrateRoom(item) {
     if (item.room === 'birdsnest') item.room = 'lobby';
   }
 
   function applyRosterUpdates(plan) {
     plan.forEach(migrateRoom);
-    const activeCards = plan.filter(item => !retiredCards.has(item.id));
+    const activeCards = plan.filter(item =>
+      !retiredCards.has(item.id) && !/^deb\s+yarian$/i.test(item.instructor.trim())
+    );
     for (const card of defaults) {
       if (!activeCards.some(item => item.id === card.id)) activeCards.push(structuredClone(card));
     }
